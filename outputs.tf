@@ -8,6 +8,11 @@ output "lambda_invoke_url" {
   value       = module.serverless.invoke_url
 }
 
+output "lambda_function_name" {
+  description = "Name of the Lambda function, for invoking it directly with the AWS CLI."
+  value       = module.serverless.function_name
+}
+
 output "vpc_id" {
   description = "ID of the VPC."
   value       = module.network.vpc_id
