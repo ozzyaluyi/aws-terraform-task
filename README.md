@@ -65,6 +65,10 @@ The instance was also confirmed unreachable on its own public IP while the same
 content served correctly through the load balancer, which is the chained
 security group doing its job.
 
+The URLs in these screenshots are point in time. The stack was destroyed after
+verification rather than left running, so they no longer resolve. `terraform
+apply` recreates the whole thing in about four minutes.
+
 ## Repository layout
 
 ```text
@@ -93,25 +97,73 @@ not have shown how the pieces are meant to be composed.
 ## Prerequisites
 
 - Terraform 1.10.0 or newer, which is the floor for native S3 state locking
-- AWS credentials configured locally
-- An account with Free Tier eligibility
+- AWS CLI v2, for credentials and for invoking the Lambda directly
+- An AWS account, ideally Free Tier eligible, see the cost note below
+- Credentials configured locally, via `aws configure`, `AWS_PROFILE`, or an
+  assumed role
+
+The credentials need to create VPC, EC2, ELB, IAM, Lambda, API Gateway and
+CloudWatch Logs resources. IAM is the one that catches people out: this stack
+creates two roles and an instance profile, so a policy that allows everything
+except `iam:CreateRole` will get most of the way through an apply and then fail
+partway. If you are on a restricted account, check that first.
 
 ## Deploying
+
+Clone the repository and confirm which account you are pointed at. Terraform
+will happily build this in the wrong account if your shell is set to one.
+
+```bash
+git clone https://github.com/ozzyaluyi/aws-terraform-task.git
+cd aws-terraform-task
+
+aws sts get-caller-identity
+```
+
+Initialise, review the plan, then apply.
 
 ```bash
 terraform init
 terraform plan
 terraform apply
+```
 
-# both endpoints are printed as outputs
+`plan` should report **26 resources to add** and nothing to change or destroy.
+If it wants to change or destroy something, you are running against state that
+already has this stack in it, so stop and work out why.
+
+Apply takes roughly four minutes. Most of that is the load balancer, which
+alone takes about three.
+
+On success you get four outputs:
+
+```text
+lambda_function_name = "aws-terraform-task-time"
+lambda_invoke_url    = "https://<api-id>.execute-api.eu-west-2.amazonaws.com/time"
+vpc_id               = "vpc-..."
+web_url              = "http://aws-terraform-task-alb-<id>.eu-west-2.elb.amazonaws.com"
+```
+
+Check both endpoints. Each should return HTTP 200.
+
+```bash
 curl "$(terraform output -raw web_url)"
 curl "$(terraform output -raw lambda_invoke_url)"
+```
 
+Tear it down when you are finished. This stack is not free to leave running,
+see the cost note below.
+
+```bash
 terraform destroy
 ```
 
 Defaults are `eu-west-2` and `dev`, both overridable, for example
 `terraform apply -var="aws_region=eu-west-1"`.
+
+State is local by default, so the person who ran `terraform apply` is the only
+one who can cleanly destroy it. Before more than one person works on this,
+enable the remote backend described below.
 
 The ALB health check needs a minute or so after apply before the target goes
 healthy, because user data has to install httpd first. A 503 immediately after
