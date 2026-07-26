@@ -49,6 +49,22 @@ There are two public entry points:
 - `http://<alb-dns-name>/` for the EC2 web service
 - `https://<api-id>.execute-api.<region>.amazonaws.com/time` for the Lambda
 
+## Verified deployment
+
+Both endpoints, captured from a real apply in `eu-west-2`.
+
+The web service, served by httpd on EC2 through the load balancer:
+
+![Web service responding through the Application Load Balancer](docs/screenshots/web-service.png)
+
+The serverless component, returning the current UTC time:
+
+![Lambda returning the current UTC time through API Gateway](docs/screenshots/lambda-time.png)
+
+The instance was also confirmed unreachable on its own public IP while the same
+content served correctly through the load balancer, which is the chained
+security group doing its job.
+
 ## Repository layout
 
 ```text
@@ -61,6 +77,7 @@ There are two public entry points:
 ├── .gitignore
 ├── .github/workflows/
 │   └── terraform.yml       # validate on every push, plan on PR, apply on main
+├── docs/screenshots/       # Evidence of the deployed endpoints responding
 └── modules/
     ├── network/            # VPC, two public subnets, IGW, routing
     ├── web/                # Security groups, instance profile, EC2, ALB
