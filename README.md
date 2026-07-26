@@ -1,5 +1,7 @@
 # AWS Infrastructure Task
 
+## Overview
+
 Terraform that provisions a small AWS service and a separate serverless
 component, plus a GitHub Actions pipeline to validate and deploy it.
 
@@ -73,7 +75,7 @@ not have shown how the pieces are meant to be composed.
 
 ## Prerequisites
 
-- Terraform 1.5.0 or newer
+- Terraform 1.10.0 or newer, which is the floor for native S3 state locking
 - AWS credentials configured locally
 - An account with Free Tier eligibility
 
@@ -97,6 +99,27 @@ Defaults are `eu-west-2` and `dev`, both overridable, for example
 The ALB health check needs a minute or so after apply before the target goes
 healthy, because user data has to install httpd first. A 503 immediately after
 apply usually just means the target is still registering.
+
+The Lambda can also be invoked directly, without going through API Gateway:
+
+```bash
+aws lambda invoke \
+  --function-name "$(terraform output -raw lambda_function_name)" \
+  --cli-binary-format raw-in-base64-out \
+  response.json && cat response.json
+```
+
+## Cost
+
+Everything here is small, but it is not all equally free.
+
+EC2 `t3.micro`, Lambda and API Gateway HTTP APIs sit inside the Free Tier
+comfortably. The load balancer is the exception worth knowing about: the 750
+free ELB hours only apply to accounts less than 12 months old. On an older
+account an ALB is roughly 18 USD per month if left running.
+
+Nothing here is expensive for an hour of testing, but this is not a stack to
+leave up. `terraform destroy` when you are done.
 
 ## CI
 
@@ -153,19 +176,30 @@ commented out:
 
 ```hcl
 backend "s3" {
-  bucket         = "aws-terraform-task-tfstate-<unique-suffix>"
-  key            = "global/terraform.tfstate"
-  region         = "eu-west-2"
-  dynamodb_table = "aws-terraform-task-tf-locks"
-  encrypt        = true
+  bucket       = "aws-terraform-task-tfstate-<unique-suffix>"
+  key          = "global/terraform.tfstate"
+  region       = "eu-west-2"
+  encrypt      = true
+  use_lockfile = true
 }
 ```
 
-S3 holds the state with versioning and encryption on the bucket, and DynamoDB
-provides the lock so two runs cannot corrupt it. The bucket and table have to
-exist before the backend is enabled, so they are a one time bootstrap in a
-separate configuration. Managing the state store in the state it stores is a
-chicken and egg problem worth avoiding.
+S3 holds the state, with versioning and encryption enabled on the bucket so a
+bad apply can be rolled back.
+
+Locking is `use_lockfile`, which is worth explaining because most examples still
+show something else. Terraform used to need a DynamoDB table to hold the lock,
+because S3 had no way to say "create this object only if it does not already
+exist". S3 gained conditional writes in 2024, so Terraform 1.10 added native
+locking: it writes a `.tflock` object next to the state and the conditional
+write itself is the mutex. `dynamodb_table` was deprecated in 1.11.
+
+That removes a whole resource, its IAM policy and its cost from the design, and
+there is no longer a second store that can drift out of step with the first.
+
+The bucket still has to exist before the backend is enabled, so it is a one time
+bootstrap in a separate configuration. Managing the state store in the state it
+stores is a chicken and egg problem worth avoiding.
 
 ## What I would change for production
 
