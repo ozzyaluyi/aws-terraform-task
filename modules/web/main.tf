@@ -144,6 +144,10 @@ resource "aws_lb" "this" {
   security_groups    = [aws_security_group.alb.id]
   subnets            = var.public_subnet_ids
 
+  # Drop malformed headers at the load balancer rather than passing them to the
+  # instance, which closes off request smuggling and desync attacks.
+  drop_invalid_header_fields = true
+
   tags = {
     Name = "${var.project_name}-alb"
   }
