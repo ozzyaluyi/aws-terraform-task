@@ -124,6 +124,14 @@ resource "aws_instance" "web" {
     encrypted = true
   }
 
+  # t3 defaults to unlimited credits, which bills sustained CPU above the
+  # baseline as a surplus charge separate from the hourly rate. standard
+  # throttles instead, so the cost of this instance is bounded by construction
+  # rather than by assuming traffic stays low.
+  credit_specification {
+    cpu_credits = "standard"
+  }
+
   user_data = <<-EOF
     #!/bin/bash
     dnf -y install httpd

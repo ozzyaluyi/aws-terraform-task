@@ -197,16 +197,33 @@ on them.
 That is roughly **0.04 USD per hour, 0.94 per day, or 29 per month** on an
 account past its first 12 months.
 
-On a Free Tier eligible account it is effectively free. The 750 free monthly
-hours for both the load balancer and `t3.micro` cover one of each running
-continuously, since a month is 730 hours. The Lambda allowance of 1 million
-requests and 400,000 GB seconds is permanent rather than 12 month limited, so
-the serverless half stays free whatever the account age.
+On a Free Tier eligible account most of this is covered, and 750 free monthly
+hours go further than they sound because a month is 730 hours, so one load
+balancer can run continuously.
 
-Two things worth drawing out.
+The EC2 line needs a caveat rather than a blanket claim. The 12 month allowance
+is 750 hours of `t2.micro` in regions that offer t2, and only falls back to
+`t3.micro` where t2 is unavailable. `eu-west-2` offers both, so `t3.micro` may
+bill at the rate above rather than being covered. It is still the better
+instance, cheaper per hour than `t2.micro` and with twice the vCPU, so the
+default stays. Switch `instance_type` to `t2.micro` if Free Tier coverage
+matters more than the specification.
+
+The Lambda allowance of 1 million requests and 400,000 GB seconds is permanent
+rather than 12 month limited, so the serverless half stays free whatever the
+account age.
+
+Three things worth drawing out.
 
 The load balancer is two thirds of the cost and is billed by the hour whether
 or not anything is talking to it. Idle traffic does not make it cheaper.
+
+Burstable instances have a second charge that does not appear in an hourly
+rate. t3 defaults to `unlimited` credits, which bills sustained CPU above the
+baseline as a surplus charge on top of the figures above. This stack pins
+`cpu_credits = "standard"`, so the instance throttles instead of billing and
+the EC2 cost is bounded by construction rather than by assuming traffic stays
+low.
 
 There is deliberately no NAT gateway. Moving the instance into private subnets,
 which the production notes recommend, needs one at 0.05 USD per hour plus 0.05
