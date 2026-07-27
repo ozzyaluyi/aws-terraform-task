@@ -1,4 +1,4 @@
-# Root module. Composition only, no resources of its own.
+# Just wires the modules together, no resources here.
 
 module "network" {
   source = "./modules/network"

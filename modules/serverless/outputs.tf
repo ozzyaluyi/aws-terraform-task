@@ -1,7 +1,6 @@
 output "invoke_url" {
   description = "Full public URL to invoke the time function (GET /time)."
-  # The $default stage's invoke_url carries a trailing slash, so trim it before
-  # appending the route or the URL comes out with a doubled separator.
+  # $default's invoke_url already ends in a slash, so trim before appending.
   value = "${trimsuffix(aws_apigatewayv2_stage.default.invoke_url, "/")}/time"
 }
 

@@ -1,8 +1,5 @@
-# VPC with two public subnets in separate AZs, an internet gateway and a public
-# route table.
-#
-# There are two subnets because an ALB requires at least two AZs, not because
-# the demo needs the capacity. Only one instance runs here.
+# VPC, two public subnets in separate AZs, internet gateway, public route table.
+# Two subnets because an ALB needs at least two AZs.
 
 data "aws_availability_zones" "available" {
   state = "available"
@@ -26,7 +23,7 @@ resource "aws_internet_gateway" "this" {
   }
 }
 
-# One subnet per AZ. cidrsubnet() carves /24s out of the VPC CIDR.
+# cidrsubnet() carves /24s out of the VPC CIDR.
 resource "aws_subnet" "public" {
   count = 2
 

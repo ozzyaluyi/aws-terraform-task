@@ -1,19 +1,16 @@
-# An EC2 instance running httpd, behind an Application Load Balancer.
+# EC2 running httpd behind an ALB.
 #
-# The security groups are chained: the ALB accepts HTTP from the internet, and
-# the instance accepts traffic only from the ALB's security group. The instance
-# is never directly reachable. There is no SSH ingress and no key pair; the
-# instance profile below allows SSM Session Manager instead.
+# Security groups are chained: the ALB takes HTTP from the internet, the
+# instance only takes traffic from the ALB's SG. No SSH ingress, no key pair,
+# SSM instead.
 
-# Resolved at plan time rather than pinning an AMI ID, which would go stale and
-# differs per region.
+# Looked up at plan time. A hardcoded AMI ID goes stale and differs per region.
 data "aws_ami" "al2023" {
   most_recent = true
   owners      = ["amazon"]
 
-  # The "2023.*" segment matters. A looser "al2023-ami-*" also matches the
-  # minimal images, so whichever AWS published most recently would win. Those
-  # images have no SSM Agent, which breaks the no SSH approach below.
+  # Keep the 2023.* here. Plain "al2023-ami-*" also matches the minimal images,
+  # so whichever AWS published last would win, and minimal has no SSM agent.
   filter {
     name   = "name"
     values = ["al2023-ami-2023.*-x86_64"]
@@ -77,9 +74,8 @@ resource "aws_security_group" "instance" {
   }
 }
 
-# Only AmazonSSMManagedInstanceCore, which is what Session Manager needs. This
-# is what makes closing port 22 practical: the box is still administrable, but
-# through an IAM authorised and audited channel.
+# Just AmazonSSMManagedInstanceCore, which is what Session Manager needs. This
+# is what lets us close port 22 and still get onto the box.
 
 data "aws_iam_policy_document" "instance_assume" {
   statement {
@@ -113,8 +109,7 @@ resource "aws_instance" "web" {
   vpc_security_group_ids = [aws_security_group.instance.id]
   iam_instance_profile   = aws_iam_instance_profile.instance.name
 
-  # IMDSv2 only. Stops SSRF against the app being turned into credential theft
-  # from the metadata endpoint.
+  # IMDSv2 only, so an SSRF bug can't be turned into credential theft.
   metadata_options {
     http_endpoint = "enabled"
     http_tokens   = "required"
@@ -124,10 +119,8 @@ resource "aws_instance" "web" {
     encrypted = true
   }
 
-  # t3 defaults to unlimited credits, which bills sustained CPU above the
-  # baseline as a surplus charge separate from the hourly rate. standard
-  # throttles instead, so the cost of this instance is bounded by construction
-  # rather than by assuming traffic stays low.
+  # t3 defaults to unlimited credits, which bills sustained CPU on top of the
+  # hourly rate. standard throttles instead.
   credit_specification {
     cpu_credits = "standard"
   }
@@ -152,8 +145,7 @@ resource "aws_lb" "this" {
   security_groups    = [aws_security_group.alb.id]
   subnets            = var.public_subnet_ids
 
-  # Drop malformed headers at the load balancer rather than passing them to the
-  # instance, which closes off request smuggling and desync attacks.
+  # Bin malformed headers here rather than passing them to the instance.
   drop_invalid_header_fields = true
 
   tags = {

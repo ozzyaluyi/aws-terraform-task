@@ -1,9 +1,8 @@
 name: Terraform
 
-# Validation runs on every pull request and push. Plan and apply need AWS
-# credentials, so they are gated behind an AWS_ROLE_ARN repository variable and
-# skip when it is not set. A fresh clone with no AWS account attached should
-# still get a green pipeline rather than a failure about a missing secret.
+# Validation runs on every push and PR. Plan and apply need AWS credentials, so
+# they sit behind an AWS_ROLE_ARN variable and skip when it isn't set. A fresh
+# clone with no AWS account should still go green, not fail on a missing secret.
 on:
   pull_request:
     branches: [main]
@@ -21,9 +20,8 @@ env:
   AWS_REGION: "eu-west-2"
 
 jobs:
-  # Runs with no AWS credentials at all. init -backend=false skips backend
-  # setup, so formatting and syntax get checked on every change whether or not
-  # cloud access is available.
+  # No AWS credentials needed. init -backend=false skips backend setup, so
+  # formatting and syntax still get checked without cloud access.
   validate:
     name: Validate
     runs-on: ubuntu-latest
@@ -45,9 +43,9 @@ jobs:
       - name: Validate configuration
         run: terraform validate -no-color
 
-  # Plan on pull requests so a reviewer sees the diff before it merges. Auth is
-  # GitHub OIDC: a short lived token exchanged for a scoped IAM role, so there
-  # are no long lived AWS keys sitting in GitHub secrets.
+  # Plan on PRs so a reviewer sees the diff before it merges. Auth is GitHub
+  # OIDC, a short lived token swapped for a scoped role, so there are no long
+  # lived AWS keys in GitHub secrets.
   plan:
     name: Plan
     runs-on: ubuntu-latest
@@ -75,9 +73,8 @@ jobs:
         id: plan
         run: terraform plan -no-color -input=false
 
-  # Apply only on merge to main, and only through the "production" environment,
-  # which carries a required reviewer rule in the repository settings. That
-  # keeps a human in the loop before anything reaches the account.
+  # Apply only on merge to main, through the "production" environment, which
+  # carries a required reviewer rule. Keeps a human in the loop.
   apply:
     name: Apply
     runs-on: ubuntu-latest

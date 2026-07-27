@@ -1,15 +1,14 @@
-# A Lambda that returns the current UTC time, fronted by an API Gateway HTTP
-# API. HTTP APIs are used rather than REST APIs: cheaper, lower latency, and
-# nothing here needs the extra REST features.
+# Lambda returning UTC time, behind an API Gateway HTTP API. HTTP API rather
+# than REST because it's cheaper and we don't need the REST features.
 #
-# The execution role gets AWSLambdaBasicExecutionRole and nothing else, and the
-# invoke permission is scoped to this API's ARN rather than left open.
+# Execution role gets AWSLambdaBasicExecutionRole and nothing else. Invoke
+# permission is scoped to this API.
 
 locals {
   function_name = "${var.project_name}-time"
 }
 
-# Package the function source into a zip at plan/apply time.
+# Zips the source at plan time.
 data "archive_file" "lambda" {
   type        = "zip"
   source_file = "${path.module}/src/handler.py"
@@ -36,9 +35,8 @@ resource "aws_iam_role_policy_attachment" "basic" {
   policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
 }
 
-# Declared explicitly, and before the function, so retention lives in code. Left
-# alone, Lambda creates this itself on first invocation and defaults to keeping
-# logs forever, which costs money quietly and holds data longer than needed.
+# Declared before the function so retention is set in code. Otherwise Lambda
+# creates it on first invoke and keeps logs forever.
 
 resource "aws_cloudwatch_log_group" "lambda" {
   name              = "/aws/lambda/${local.function_name}"

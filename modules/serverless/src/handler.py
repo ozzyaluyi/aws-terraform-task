@@ -1,4 +1,4 @@
-"""Minimal Lambda handler that returns the current UTC time as JSON."""
+"""Returns the current UTC time as JSON."""
 import json
 from datetime import datetime, timezone
 
