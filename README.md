@@ -49,6 +49,14 @@ There are two public entry points:
 - `http://<alb-dns-name>/` for the EC2 web service
 - `https://<api-id>.execute-api.<region>.amazonaws.com/time` for the Lambda
 
+Only one of those is HTTPS, which is worth explaining rather than leaving as an
+apparent inconsistency. API Gateway is HTTPS only and terminates TLS with an AWS
+managed certificate, because AWS owns `execute-api.<region>.amazonaws.com` and
+holds the certificate for it. The load balancer gets no equivalent. ACM will
+only issue a public certificate for a domain you can prove you control, and
+`elb.amazonaws.com` is not yours, so HTTPS on the ALB needs a domain you own.
+See the assumptions at the end.
+
 ## Verified deployment
 
 Both endpoints, captured from a real apply in `eu-west-2`.
@@ -348,5 +356,8 @@ comment, so non compliant changes are visible before merge rather than after.
   to stay inside Free Tier.
 - The web tier sits in public subnets for simplicity. Production would not.
 - `eu-west-2` as the default region, since the workload is UK based.
-- HTTP rather than HTTPS on the demo endpoint, because TLS needs a domain and an
-  ACM certificate. Covered in the production notes above.
+- HTTP rather than HTTPS on the load balancer, because a certificate needs a
+  domain I own and ACM will not issue one for `elb.amazonaws.com`. The Lambda
+  endpoint is HTTPS because API Gateway terminates TLS with an AWS managed
+  certificate on its own domain. Production would put a real domain and an ACM
+  certificate in front of the ALB, as described above.
