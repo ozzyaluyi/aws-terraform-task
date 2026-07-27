@@ -180,15 +180,43 @@ aws lambda invoke \
 
 ## Cost
 
-Everything here is small, but it is not all equally free.
+Rates are on demand in `eu-west-2`, excluding VAT, taken from the AWS Pricing
+API on 27 July 2026. They move, so check the pricing calculator before relying
+on them.
 
-EC2 `t3.micro`, Lambda and API Gateway HTTP APIs sit inside the Free Tier
-comfortably. The load balancer is the exception worth knowing about: the 750
-free ELB hours only apply to accounts less than 12 months old. On an older
-account an ALB is roughly 18 USD per month if left running.
+| Component | Rate | Per month if left running |
+| :-- | :-- | :-- |
+| Application Load Balancer | 0.02646 USD per hour, plus 0.0084 per LCU hour | about 19.32 USD |
+| EC2 `t3.micro` | 0.0118 USD per hour | about 8.61 USD |
+| EBS `gp3` root volume, 8 GB | 0.0928 USD per GB month | about 0.74 USD |
+| API Gateway HTTP API | 1.16 USD per million requests | negligible |
+| Lambda | per request and per GB second | negligible |
+| CloudWatch Logs | ingestion and storage, 14 day retention | pennies |
+| VPC, subnets, internet gateway, route tables, security groups, IAM | no charge | nil |
+
+That is roughly **0.04 USD per hour, 0.94 per day, or 29 per month** on an
+account past its first 12 months.
+
+On a Free Tier eligible account it is effectively free. The 750 free monthly
+hours for both the load balancer and `t3.micro` cover one of each running
+continuously, since a month is 730 hours. The Lambda allowance of 1 million
+requests and 400,000 GB seconds is permanent rather than 12 month limited, so
+the serverless half stays free whatever the account age.
+
+Two things worth drawing out.
+
+The load balancer is two thirds of the cost and is billed by the hour whether
+or not anything is talking to it. Idle traffic does not make it cheaper.
+
+There is deliberately no NAT gateway. Moving the instance into private subnets,
+which the production notes recommend, needs one at 0.05 USD per hour plus 0.05
+per GB processed, so about 36.50 USD per month before any traffic. That single
+change would cost more than everything in the table above combined. It is the
+right call for production and the wrong one for a Free Tier demo, which is why
+it sits in the improvements section rather than in the code.
 
 Nothing here is expensive for an hour of testing, but this is not a stack to
-leave up. `terraform destroy` when you are done.
+leave running. `terraform destroy` when you are done.
 
 ## CI
 
