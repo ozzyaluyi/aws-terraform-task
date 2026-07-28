@@ -89,6 +89,7 @@ apply` recreates the whole thing in about four minutes.
 ├── .gitignore
 ├── environments/
 │   ├── dev.tfvars          # The one that gets deployed
+│   ├── staging.tfvars      # Prod network shape, dev sizing
 │   └── prod.tfvars         # Shape of the separation, not deployed
 ├── .github/workflows/
 │   └── terraform.yml       # validate on every push, plan on PR, apply on main
@@ -256,9 +257,14 @@ leave running. `terraform destroy` when you are done.
 formatting and syntax are always checked even on a clone with no account
 attached.
 
-`plan` runs on pull requests, so a reviewer can see the diff before merge.
-`apply` runs only on push to main, through a `production` GitHub environment
-that can require a reviewer before it proceeds.
+`plan` runs on pull requests, once per environment as a matrix over `dev`,
+`staging` and `prod`, so a change that only breaks prod still gets caught on the
+PR. `fail-fast` is off so one failing environment doesn't hide the others.
+
+`apply` runs only on push to main, against `dev` only, through a `production`
+GitHub environment that can require a reviewer before it proceeds. Promoting to
+staging or prod should be a deliberate act rather than something that falls out
+of a merge.
 
 Both of those authenticate with GitHub OIDC. The workflow requests a short
 lived OIDC token and exchanges it for a scoped IAM role via
@@ -278,7 +284,11 @@ rather than failing on a missing secret. To switch them on:
 ## Security decisions
 
 - Chained security groups. The instance accepts port 80 only from the ALB's
-  security group, not from a CIDR, so it is never reachable on its own.
+  security group, not from a CIDR, so it is never reachable on its own. The
+  ALB's egress is scoped back to the instance group rather than left open, since
+  that is the only thing it ever talks to. Rules are separate resources rather
+  than inline blocks, which is what makes that reference possible without a
+  dependency cycle.
 - No SSH and no key pair. The instance carries an instance profile with only
   `AmazonSSMManagedInstanceCore`, so administration goes through Session
   Manager, which is IAM authorised and audited.
@@ -296,9 +306,15 @@ rather than failing on a missing secret. To switch them on:
 
 ## Environments
 
-`environments/dev.tfvars` and `environments/prod.tfvars` hold the per
-environment values. Nothing secret goes in them, so they are committed. The
-blanket `*.tfvars` ignore is still in place for anything else.
+`environments/` holds one file per environment: `dev`, `staging` and `prod`.
+Nothing secret goes in them, so they are committed. The blanket `*.tfvars`
+ignore is still in place for anything else.
+
+They differ in more than a name. Each gets its own non overlapping VPC CIDR so
+they could be peered later, and only dev is open to the internet. Staging and
+prod restrict `allowed_http_cidr` to a placeholder range that would be swapped
+for a real office or VPN range. Staging runs prod's network shape at dev's
+sizing, which is the point of having it.
 
 The environment name is part of every resource name, not just the tags. The
 root builds a prefix out of `project_name` and `environment`, so a dev stack and

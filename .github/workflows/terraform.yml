@@ -43,14 +43,19 @@ jobs:
       - name: Validate configuration
         run: terraform validate -no-color
 
-  # Plan on PRs so a reviewer sees the diff before it merges. Auth is GitHub
-  # OIDC, a short lived token swapped for a scoped role, so there are no long
-  # lived AWS keys in GitHub secrets.
+  # Plan every environment on a PR, so a change that only breaks prod still gets
+  # caught. fail-fast is off so one bad environment doesn't hide the others.
+  # Auth is GitHub OIDC, a short lived token swapped for a scoped role, so there
+  # are no long lived AWS keys in GitHub secrets.
   plan:
-    name: Plan
+    name: Plan (${{ matrix.environment }})
     runs-on: ubuntu-latest
     needs: validate
     if: github.event_name == 'pull_request' && vars.AWS_ROLE_ARN != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        environment: [dev, staging, prod]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -71,7 +76,9 @@ jobs:
 
       - name: Plan
         id: plan
-        run: terraform plan -no-color -input=false
+        run: |
+          terraform plan -no-color -input=false \
+            -var-file="environments/${{ matrix.environment }}.tfvars"
 
   # Apply only on merge to main, through the "production" environment, which
   # carries a required reviewer rule. Keeps a human in the loop.
@@ -99,5 +106,9 @@ jobs:
       - name: Initialise
         run: terraform init -input=false
 
+      # dev only. Promoting to staging or prod is a deliberate act, not
+      # something that should fall out of a merge.
       - name: Apply
-        run: terraform apply -auto-approve -input=false
+        run: |
+          terraform apply -auto-approve -input=false \
+            -var-file="environments/dev.tfvars"

@@ -27,22 +27,6 @@ resource "aws_security_group" "alb" {
   description = "Allow inbound HTTP to the load balancer"
   vpc_id      = var.vpc_id
 
-  ingress {
-    description = "HTTP from allowed CIDR"
-    from_port   = 80
-    to_port     = 80
-    protocol    = "tcp"
-    cidr_blocks = [var.allowed_http_cidr]
-  }
-
-  egress {
-    description = "All outbound"
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-
   tags = {
     Name = "${var.project_name}-alb-sg"
   }
@@ -53,25 +37,52 @@ resource "aws_security_group" "instance" {
   description = "Allow inbound HTTP only from the ALB"
   vpc_id      = var.vpc_id
 
-  ingress {
-    description     = "HTTP from ALB only"
-    from_port       = 80
-    to_port         = 80
-    protocol        = "tcp"
-    security_groups = [aws_security_group.alb.id]
-  }
-
-  egress {
-    description = "All outbound (for package install / SSM)"
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-
   tags = {
     Name = "${var.project_name}-instance-sg"
   }
+}
+
+# Rules are separate resources rather than inline blocks. You can't mix the two
+# on one group, and keeping them separate lets the ALB's egress point at the
+# instance group without creating a dependency cycle.
+
+resource "aws_vpc_security_group_ingress_rule" "alb_http_in" {
+  security_group_id = aws_security_group.alb.id
+  description       = "HTTP from the allowed CIDR"
+  cidr_ipv4         = var.allowed_http_cidr
+  from_port         = 80
+  to_port           = 80
+  ip_protocol       = "tcp"
+}
+
+# The ALB only ever talks to the instance, so scope its egress to that group
+# rather than leaving it open.
+resource "aws_vpc_security_group_egress_rule" "alb_to_instance" {
+  security_group_id            = aws_security_group.alb.id
+  description                  = "HTTP to the instance"
+  referenced_security_group_id = aws_security_group.instance.id
+  from_port                    = 80
+  to_port                      = 80
+  ip_protocol                  = "tcp"
+}
+
+resource "aws_vpc_security_group_ingress_rule" "instance_http_in" {
+  security_group_id            = aws_security_group.instance.id
+  description                  = "HTTP from the ALB only"
+  referenced_security_group_id = aws_security_group.alb.id
+  from_port                    = 80
+  to_port                      = 80
+  ip_protocol                  = "tcp"
+}
+
+# Still open outbound. The instance needs the dnf repos and SSM. Tying this down
+# properly means VPC endpoints, which is a production step in the README rather
+# than something worth paying for here.
+resource "aws_vpc_security_group_egress_rule" "instance_all_out" {
+  security_group_id = aws_security_group.instance.id
+  description       = "All outbound for package install and SSM"
+  cidr_ipv4         = "0.0.0.0/0"
+  ip_protocol       = "-1"
 }
 
 # Just AmazonSSMManagedInstanceCore, which is what Session Manager needs. This
