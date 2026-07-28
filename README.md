@@ -81,11 +81,13 @@ apply` recreates the whole thing in about four minutes.
 
 ```text
 .
+├── README.md
 ├── main.tf                 # Composition only, wires the three modules
 ├── variables.tf            # Root inputs, with validation on environment
 ├── outputs.tf              # The two public endpoints, plus VPC id
 ├── providers.tf            # AWS provider and default tags
 ├── versions.tf             # Version constraints, commented S3 backend
+├── .terraform.lock.hcl     # Resolved provider versions, committed on purpose
 ├── .gitignore
 ├── environments/
 │   ├── dev.tfvars          # The one that gets deployed
@@ -100,6 +102,9 @@ apply` recreates the whole thing in about four minutes.
     └── serverless/         # Lambda, IAM, log group, API Gateway
         └── src/handler.py
 ```
+
+Each module holds the same four files: `main.tf`, `variables.tf`, `outputs.tf`
+and `versions.tf`. They are collapsed above to keep the tree readable.
 
 Three modules with a thin root was the main structural decision. Each concern
 reads on its own and the root file stays short enough to take in at a glance.
@@ -151,10 +156,10 @@ alone takes about three.
 On success you get four outputs:
 
 ```text
-lambda_function_name = "aws-terraform-task-time"
+lambda_function_name = "aws-terraform-task-dev-time"
 lambda_invoke_url    = "https://<api-id>.execute-api.eu-west-2.amazonaws.com/time"
 vpc_id               = "vpc-..."
-web_url              = "http://aws-terraform-task-alb-<id>.eu-west-2.elb.amazonaws.com"
+web_url              = "http://aws-terraform-task-dev-alb-<id>.eu-west-2.elb.amazonaws.com"
 ```
 
 Check both endpoints. Each should return HTTP 200.
