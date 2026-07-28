@@ -80,14 +80,14 @@ jobs:
           terraform plan -no-color -input=false \
             -var-file="environments/${{ matrix.environment }}.tfvars"
 
-  # Apply only on merge to main, through the "production" environment, which
-  # carries a required reviewer rule. Keeps a human in the loop.
+  # Apply only on merge to main, and only dev. Goes through a GitHub environment
+  # of the same name, which carries a required reviewer rule.
   apply:
     name: Apply
     runs-on: ubuntu-latest
     needs: validate
     if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.AWS_ROLE_ARN != ''
-    environment: production
+    environment: dev
     steps:
       - name: Checkout
         uses: actions/checkout@v4

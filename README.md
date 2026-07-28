@@ -266,15 +266,14 @@ attached.
 `staging` and `prod`, so a change that only breaks prod still gets caught on the
 PR. `fail-fast` is off so one failing environment doesn't hide the others.
 
-`apply` runs only on push to main, against `dev` only, through a `production`
-GitHub environment that can require a reviewer before it proceeds. Promoting to
-staging or prod should be a deliberate act rather than something that falls out
-of a merge.
+`apply` runs on merge to main, and only deploys `dev`. It goes through a GitHub
+environment of the same name, which can require a reviewer first. Staging and
+prod are deployed deliberately, not by merging.
 
-Both of those authenticate with GitHub OIDC. The workflow requests a short
-lived OIDC token and exchanges it for a scoped IAM role via
-`sts:AssumeRoleWithWebIdentity`. Nothing long lived is stored in GitHub, which
-is usually the weakest point in a Terraform pipeline.
+Both authenticate with GitHub OIDC. The workflow gets a short lived token and
+swaps it for a scoped IAM role using `sts:AssumeRoleWithWebIdentity`. There are
+no long lived AWS keys in GitHub secrets, which is usually the weak point in a
+Terraform pipeline.
 
 They are also gated on `vars.AWS_ROLE_ARN != ''` and skip when it is unset,
 rather than failing on a missing secret. To switch them on:
@@ -284,7 +283,7 @@ rather than failing on a missing secret. To switch them on:
    for example `repo:<owner>/<repo>:ref:refs/heads/main`. Scoping the trust
    policy this tightly is what stops another repository assuming the role.
 3. Add the role ARN as a repository variable called `AWS_ROLE_ARN`.
-4. Create a `production` environment and add required reviewers.
+4. Create a `dev` environment and add required reviewers.
 
 ## Security decisions
 
