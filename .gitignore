@@ -18,7 +18,11 @@ crash.*.log
 # Variable files may hold credentials or environment specific values
 *.tfvars
 *.tfvars.json
-!example.tfvars
+
+# The environment files are the exception. They hold nothing secret, just
+# region, CIDRs and instance size, and they are no use to anyone if they are
+# not in the repo.
+!environments/*.tfvars
 
 # CLI config
 .terraformrc

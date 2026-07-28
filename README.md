@@ -87,6 +87,9 @@ apply` recreates the whole thing in about four minutes.
 ├── providers.tf            # AWS provider and default tags
 ├── versions.tf             # Version constraints, commented S3 backend
 ├── .gitignore
+├── environments/
+│   ├── dev.tfvars          # The one that gets deployed
+│   └── prod.tfvars         # Shape of the separation, not deployed
 ├── .github/workflows/
 │   └── terraform.yml       # validate on every push, plan on PR, apply on main
 ├── docs/screenshots/       # Evidence of the deployed endpoints responding
@@ -128,12 +131,13 @@ cd aws-terraform-task
 aws sts get-caller-identity
 ```
 
-Initialise, review the plan, then apply.
+Initialise, review the plan, then apply. Pass the environment file so you are
+never relying on whatever the defaults happen to be.
 
 ```bash
 terraform init
-terraform plan
-terraform apply
+terraform plan  -var-file=environments/dev.tfvars
+terraform apply -var-file=environments/dev.tfvars
 ```
 
 `plan` should report **26 resources to add** and nothing to change or destroy.
@@ -289,6 +293,31 @@ rather than failing on a missing secret. To switch them on:
 - Log retention is set explicitly at 14 days. If Lambda creates its own log
   group it keeps logs forever, which costs money quietly.
 - Default tags on every resource, for cost allocation and later policy checks.
+
+## Environments
+
+`environments/dev.tfvars` and `environments/prod.tfvars` hold the per
+environment values. Nothing secret goes in them, so they are committed. The
+blanket `*.tfvars` ignore is still in place for anything else.
+
+The environment name is part of every resource name, not just the tags. The
+root builds a prefix out of `project_name` and `environment`, so a dev stack and
+a prod stack can sit in the same account without both trying to create
+`aws-terraform-task-alb`.
+
+One caveat worth being straight about. Var files separate configuration, not
+state. With local state, or with a single backend key, applying prod would write
+over the same state file as dev, which is the exact accident this is supposed to
+prevent. State separates at init time, with a different key per environment:
+
+```bash
+terraform init -backend-config="key=dev/terraform.tfstate"
+terraform init -backend-config="key=prod/terraform.tfstate" -reconfigure
+```
+
+That only applies once the S3 backend below is switched on. Until then this is
+a single local state file and a single environment, which is why `prod.tfvars`
+is here to show the shape rather than to be applied.
 
 ## Remote state
 
