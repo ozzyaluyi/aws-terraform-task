@@ -243,12 +243,12 @@ baseline as a surplus charge on top of the figures above. This stack pins
 the EC2 cost is bounded by construction rather than by assuming traffic stays
 low.
 
-There is deliberately no NAT gateway. Moving the instance into private subnets,
-which the production notes recommend, needs one at 0.05 USD per hour plus 0.05
-per GB processed, so about 36.50 USD per month before any traffic. That single
-change would cost more than everything in the table above combined. It is the
-right call for production and the wrong one for a Free Tier demo, which is why
-it sits in the improvements section rather than in the code.
+There is deliberately no NAT gateway. Moving the instance into private subnets
+needs one, and that is what I would do for production. It costs 0.05 USD an hour
+plus 0.05 per GB processed, so around 36.50 a month before any traffic goes
+through it. That is more than everything in the table above put together, which
+is hard to justify on a demo, so it sits in the improvements section rather than
+in the code.
 
 Nothing here is expensive for an hour of testing, but this is not a stack to
 leave running. `terraform destroy` when you are done.
