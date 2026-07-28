@@ -146,7 +146,7 @@ terraform plan  -var-file=environments/dev.tfvars
 terraform apply -var-file=environments/dev.tfvars
 ```
 
-`plan` should report **26 resources to add** and nothing to change or destroy.
+`plan` should report **30 resources to add** and nothing to change or destroy.
 If it wants to change or destroy something, you are running against state that
 already has this stack in it, so stop and work out why.
 
